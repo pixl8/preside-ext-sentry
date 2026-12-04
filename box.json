@@ -19,6 +19,20 @@
         ".gitignore",
         ".travis.yml",
         ".twgit_features_subject",
-        "*.sh"
-    ]
+        "*.sh",
+        "tests/*",
+        "runtests.sh",
+        "server-tests.json",
+        "assets/node_modules/*",
+        "assets/package-lock.json"
+    ],
+    "devDependencies":{
+        "testbox":"4.2.1"
+    },
+    "installPaths":{
+        "testbox":"tests/testbox/"
+    },
+    "testbox":{
+        "runner":"http://127.0.0.1:5043/runtests.cfm"
+    }
 }

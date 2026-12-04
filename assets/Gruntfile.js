@@ -1,0 +1,73 @@
+module.exports = function( grunt ) {
+
+	grunt.loadNpmTasks( "grunt-contrib-clean" );
+	grunt.loadNpmTasks( "grunt-contrib-rename" );
+	grunt.loadNpmTasks( "grunt-contrib-uglify" );
+	grunt.loadNpmTasks( "grunt-rev" );
+
+	grunt.registerTask( "default", [ "uglify", "clean", "rev", "rename" ] );
+
+	grunt.initConfig( {
+		uglify: {
+			options: {
+				sourceMap     : true,
+				sourceMapName : function( dest ){
+					var parts = dest.split( "/" );
+					parts[ parts.length - 1 ] = parts[ parts.length - 1 ].replace( /\.js$/, ".map" );
+					return parts.join( "/" );
+				}
+			},
+			js: {
+				files: [ {
+					expand : true,
+					cwd    : "js/",
+					src    : [ "**/*.js", "!**/_*.min.js" ],
+					dest   : "js/",
+					ext    : ".min.js",
+					rename : function( dest, src ){
+						var pathSplit = src.split( "/" );
+						pathSplit[ pathSplit.length - 1 ] = "_" + pathSplit[ pathSplit.length - 2 ] + ".min.js";
+						return dest + pathSplit.join( "/" );
+					}
+				} ]
+			}
+		},
+
+		clean: {
+			all: {
+				files: [ {
+					src    : "js/**/_*.min.js",
+					filter : function( src ){ return src.match( /[\/\\]_[a-f0-9]{8}\./ ) !== null; }
+				} ]
+			}
+		},
+
+		rev: {
+			options: {
+				algorithm : "md5",
+				length    : 8
+			},
+			all: {
+				files: [
+					{ src: "js/**/_*.min.js" }
+				]
+			}
+		},
+
+		rename: {
+			assets: {
+				expand : true,
+				cwd    : "",
+				src    : "**/*._*.min.js",
+				dest   : "",
+				rename : function( dest, src ){
+					var pathSplit = src.split( "/" );
+
+					pathSplit[ pathSplit.length - 1 ] = "_" + pathSplit[ pathSplit.length - 1 ].replace( /\._/, "." );
+
+					return dest + pathSplit.join( "/" );
+				}
+			}
+		}
+	} );
+};

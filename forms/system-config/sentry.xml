@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<form i18nBaseUri="system-config.sentry:" noTenancy="true">
+	<tab id="default">
+		<fieldset id="javascript">
+			<field name="js_admin_enabled"    control="yesnoswitch" default="1" />
+			<field name="js_frontend_enabled" control="yesnoswitch" default="1" />
+		</fieldset>
+	</tab>
+</form>

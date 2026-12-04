@@ -1,2 +1,9 @@
 /.twgit_features_subject
 /.twgit
+/tests/testbox
+/tests/testresults.xml
+/assets/node_modules
+/assets/js/**/*.min.map
+/build
+npm-debug.log
+/tests/server*.json
