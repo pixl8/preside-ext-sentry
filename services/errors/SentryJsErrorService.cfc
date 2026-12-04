@@ -8,6 +8,10 @@ component {
 
 	variables.MAX_PAYLOAD_BYTES = 32768;
 
+	public function init() {
+		return this;
+	}
+
 	public boolean function isConfigured() {
 		return Len( Trim( _getApiKey() ) ) > 0;
 	}

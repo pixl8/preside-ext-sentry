@@ -23,7 +23,7 @@ component extends="coldbox.system.Interceptor" {
 			return;
 		}
 
-		event.include( "/js/sentry/errorReporter/" )
+		event.include( "/js/sentry/" )
 		     .includeData( {
 			  sentryJsReportUrl = event.buildLink( linkto="sentry.js" )
 			, sentryJsSurface   = surface

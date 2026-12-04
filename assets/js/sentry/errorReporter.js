@@ -26,13 +26,6 @@
 		var body = JSON.stringify( payload );
 
 		try {
-			if ( navigator.sendBeacon ) {
-				navigator.sendBeacon( reportUrl, new Blob( [ body ], { type: "application/json" } ) );
-				return;
-			}
-		} catch ( e ) {}
-
-		try {
 			if ( window.fetch ) {
 				fetch( reportUrl, {
 					method: "POST",
@@ -41,6 +34,12 @@
 					credentials: "same-origin",
 					keepalive: true
 				} ).catch( function() {} );
+				return;
+			}
+		} catch ( e ) {}
+
+		try {
+			if ( navigator.sendBeacon && navigator.sendBeacon( reportUrl, new Blob( [ body ], { type: "application/json" } ) ) ) {
 				return;
 			}
 		} catch ( e ) {}
