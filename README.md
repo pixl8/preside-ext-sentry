@@ -2,7 +2,10 @@
 
 ## Overview
 
-This extension provides integration with [Sentry](https://sentry.io/) for the Preside platform.
+This extension provides integration with [Sentry](https://sentry.io/) for the Preside platform. It reports:
+
+* Backend CFML application errors
+* Browser JavaScript errors (admin and site frontend), via an application-side proxy so your Sentry server does not need to be exposed publicly
 
 ## Installation
 
@@ -32,3 +35,21 @@ Note: Environments are supported as of Sentry version 9.
 * Injecting a configuration variable, `SENTRY_APP_VERSION` (recommended). This can be achieved with a regular system environment variable named `PRESIDE_SENTRY_APP_VERSION`, or by adding a `SENTRY_APP_VERSION` entry to the `/application/config/.injectedConfiguration` json file
 * Setting an application variable `application.SENTRY_APP_VERSION={yourenvironment}`
 
+### JavaScript error reporting
+
+When `SENTRY_API_KEY` is configured, the extension includes a small collector script on admin and site frontend pages. The following are POSTed to an application proxy (`/sentry/js/`), which forwards them to Sentry using the server-side API key:
+
+* Uncaught JavaScript errors
+* Unhandled promise rejections
+* Content-Security-Policy violations (`securitypolicyviolation` events)
+
+The browser never receives the DSN and never calls your Sentry host directly.
+
+Control this under **System > Settings > Sentry**:
+
+* **Report admin JavaScript errors** (default: on)
+* **Report frontend JavaScript errors** (default: on)
+
+Disabling a toggle stops the collector being included for that surface; the proxy also ignores reports for a disabled surface.
+
+JavaScript events are tagged with `surface=admin` or `surface=frontend` and use `platform=javascript`. CSP events use type `SecurityPolicyViolation` and include tags/extras for the violated directive, disposition, and blocked URI.
