@@ -42,6 +42,30 @@ component extends="testbox.system.BaseSpec" {
 				expect( packet.exception.stacktrace.frames[ 1 ].lineno ).toBe( 3 );
 				expect( packet.exception.stacktrace.frames[ 1 ].filename ).toBe( "/assets/x.js" );
 			} );
+
+			it( "adds CSP tags and extras for a SecurityPolicyViolation", function() {
+				var sentryClient = _newClient();
+				var packet       = sentryClient.buildJsExceptionPacket(
+					  error   = {
+						  message            = "CSP violation: script-src-elem blocked https://evil.example/x.js"
+						, type               = "SecurityPolicyViolation"
+						, blockedUri         = "https://evil.example/x.js"
+						, violatedDirective  = "script-src-elem"
+						, effectiveDirective = "script-src-elem"
+						, disposition        = "enforce"
+						, documentUri        = "https://example.com/"
+						, originalPolicy     = "default-src 'self'"
+						, url                = "https://example.com/"
+					  }
+					, surface = "frontend"
+				);
+
+				expect( packet.exception.type ).toBe( "SecurityPolicyViolation" );
+				expect( packet.tags.csp_directive ).toBe( "script-src-elem" );
+				expect( packet.tags.csp_disposition ).toBe( "enforce" );
+				expect( packet.extra[ "CSP blocked URI" ] ).toBe( "https://evil.example/x.js" );
+				expect( packet.extra[ "CSP original policy" ] ).toBe( "default-src 'self'" );
+			} );
 		} );
 	}
 

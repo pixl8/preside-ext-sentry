@@ -56,6 +56,43 @@ component extends="testbox.system.BaseSpec" {
 
 				expect( service.parseAndValidatePayload( raw ) ).toBe( {} );
 			} );
+
+			it( "returns a normalised CSP violation payload", function() {
+				var raw = SerializeJson( {
+					  message             = "CSP violation: script-src-elem blocked https://evil.example/x.js"
+					, type                = "SecurityPolicyViolation"
+					, surface             = "frontend"
+					, blockedUri          = "https://evil.example/x.js"
+					, violatedDirective   = "script-src-elem"
+					, effectiveDirective  = "script-src-elem"
+					, disposition         = "enforce"
+					, documentUri         = "https://example.com/"
+					, originalPolicy      = "default-src 'self'"
+					, statusCode          = 0
+					, filename            = "https://example.com/app.js"
+					, lineno              = 12
+					, colno               = 3
+					, url                 = "https://example.com/"
+				} );
+				var payload = _newService().parseAndValidatePayload( raw );
+
+				expect( payload.type ).toBe( "SecurityPolicyViolation" );
+				expect( payload.violatedDirective ).toBe( "script-src-elem" );
+				expect( payload.blockedUri ).toBe( "https://evil.example/x.js" );
+				expect( payload.disposition ).toBe( "enforce" );
+				expect( payload.surface ).toBe( "frontend" );
+			} );
+
+			it( "returns an empty struct for a CSP payload without a violated directive", function() {
+				var raw = SerializeJson( {
+					  message    = "CSP violation"
+					, type       = "SecurityPolicyViolation"
+					, surface    = "frontend"
+					, blockedUri = "https://evil.example/x.js"
+				} );
+
+				expect( _newService().parseAndValidatePayload( raw ) ).toBe( {} );
+			} );
 		} );
 
 		describe( "isJsReportingEnabled()", function() {

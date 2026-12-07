@@ -37,7 +37,13 @@ Note: Environments are supported as of Sentry version 9.
 
 ### JavaScript error reporting
 
-When `SENTRY_API_KEY` is configured, the extension includes a small collector script on admin and site frontend pages. Uncaught errors and unhandled promise rejections are POSTed to an application proxy (`/sentry/js/`) which forwards them to Sentry using the server-side API key. The browser never receives the DSN and never calls your Sentry host directly.
+When `SENTRY_API_KEY` is configured, the extension includes a small collector script on admin and site frontend pages. The following are POSTed to an application proxy (`/sentry/js/`), which forwards them to Sentry using the server-side API key:
+
+* Uncaught JavaScript errors
+* Unhandled promise rejections
+* Content-Security-Policy violations (`securitypolicyviolation` events)
+
+The browser never receives the DSN and never calls your Sentry host directly.
 
 Control this under **System > Settings > Sentry**:
 
@@ -46,4 +52,4 @@ Control this under **System > Settings > Sentry**:
 
 Disabling a toggle stops the collector being included for that surface; the proxy also ignores reports for a disabled surface.
 
-JavaScript events are tagged with `surface=admin` or `surface=frontend` and use `platform=javascript`.
+JavaScript events are tagged with `surface=admin` or `surface=frontend` and use `platform=javascript`. CSP events use type `SecurityPolicyViolation` and include tags/extras for the violated directive, disposition, and blocked URI.

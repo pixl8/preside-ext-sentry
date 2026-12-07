@@ -12,7 +12,7 @@
 	}
 
 	function send( payload ) {
-		var key = ( payload.message || "" ) + "|" + ( payload.filename || "" ) + "|" + ( payload.lineno || 0 );
+		var key = ( payload.message || "" ) + "|" + ( payload.filename || "" ) + "|" + ( payload.lineno || 0 ) + "|" + ( payload.blockedUri || "" );
 		var now = Date.now();
 
 		if ( recent[ key ] && ( now - recent[ key ] ) < dedupeMs ) {
@@ -73,6 +73,33 @@
 		return payload;
 	}
 
+	function fromCspViolation( event ) {
+		var violated = event.violatedDirective || event.effectiveDirective || "unknown";
+		var blocked = event.blockedURI || "";
+		var message = "CSP violation: " + violated;
+		if ( blocked ) {
+			message += " blocked " + blocked;
+		}
+
+		return {
+			message: message,
+			type: "SecurityPolicyViolation",
+			stack: "",
+			filename: event.sourceFile || "",
+			lineno: event.lineNumber || 0,
+			colno: event.columnNumber || 0,
+			url: event.documentURI || window.location.href,
+			blockedUri: blocked,
+			violatedDirective: violated,
+			effectiveDirective: event.effectiveDirective || "",
+			disposition: event.disposition || "",
+			documentUri: event.documentURI || "",
+			originalPolicy: event.originalPolicy || "",
+			statusCode: event.statusCode || 0,
+			sample: event.sample || ""
+		};
+	}
+
 	window.addEventListener( "error", function( event ) {
 		try {
 			var payload;
@@ -108,6 +135,12 @@
 		try {
 			var reason = event.reason;
 			send( fromError( reason, "Unhandled promise rejection" ) );
+		} catch ( e ) {}
+	} );
+
+	document.addEventListener( "securitypolicyviolation", function( event ) {
+		try {
+			send( fromCspViolation( event ) );
 		} catch ( e ) {}
 	} );
 

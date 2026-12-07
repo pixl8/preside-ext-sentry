@@ -68,16 +68,32 @@ component {
 			return {};
 		}
 
+		var errorType = _truncate( Trim( parsed.type ?: "Error" ), 200 );
 		var payload = {
 			  message  = message
 			, surface  = surface
-			, type     = _truncate( Trim( parsed.type ?: "Error" ), 200 )
+			, type     = errorType
 			, stack    = _truncate( Trim( parsed.stack ?: "" ), 8000 )
 			, filename = _truncate( Trim( parsed.filename ?: "" ), 500 )
 			, url      = _truncate( Trim( parsed.url ?: "" ), 2000 )
 			, lineno   = Val( parsed.lineno ?: 0 )
 			, colno    = Val( parsed.colno ?: 0 )
 		};
+
+		if ( errorType == "SecurityPolicyViolation" ) {
+			payload.blockedUri          = _truncate( Trim( parsed.blockedUri ?: "" ), 2000 );
+			payload.violatedDirective   = _truncate( Trim( parsed.violatedDirective ?: "" ), 200 );
+			payload.effectiveDirective  = _truncate( Trim( parsed.effectiveDirective ?: "" ), 200 );
+			payload.disposition         = _truncate( Trim( parsed.disposition ?: "" ), 50 );
+			payload.documentUri         = _truncate( Trim( parsed.documentUri ?: "" ), 2000 );
+			payload.originalPolicy      = _truncate( Trim( parsed.originalPolicy ?: "" ), 2000 );
+			payload.statusCode          = Val( parsed.statusCode ?: 0 );
+			payload.sample              = _truncate( Trim( parsed.sample ?: "" ), 500 );
+
+			if ( !Len( payload.violatedDirective ) ) {
+				return {};
+			}
+		}
 
 		return payload;
 	}

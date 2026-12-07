@@ -92,6 +92,10 @@ component {
 			packet.extra[ "Stack" ] = ListToArray( stack, Chr( 10 ) );
 		}
 
+		if ( errorType == "SecurityPolicyViolation" ) {
+			_appendCspContext( packet, arguments.error );
+		}
+
 		packet.exception = {
 			  type       = errorType
 			, value      = message
@@ -107,6 +111,41 @@ component {
 		_normaliseTagKeys( packet.tags );
 
 		return packet;
+	}
+
+	private void function _appendCspContext( required struct packet, required struct error ) {
+		var violatedDirective  = Trim( arguments.error.violatedDirective ?: "" );
+		var effectiveDirective = Trim( arguments.error.effectiveDirective ?: "" );
+		var blockedUri         = Trim( arguments.error.blockedUri ?: "" );
+		var disposition        = Trim( arguments.error.disposition ?: "" );
+		var documentUri        = Trim( arguments.error.documentUri ?: "" );
+		var originalPolicy     = Trim( arguments.error.originalPolicy ?: "" );
+		var sample             = Trim( arguments.error.sample ?: "" );
+
+		if ( Len( violatedDirective ) ) {
+			arguments.packet.tags.csp_directive = violatedDirective;
+		}
+		if ( Len( disposition ) ) {
+			arguments.packet.tags.csp_disposition = disposition;
+		}
+		if ( Len( blockedUri ) ) {
+			arguments.packet.extra[ "CSP blocked URI" ] = blockedUri;
+		}
+		if ( Len( effectiveDirective ) ) {
+			arguments.packet.extra[ "CSP effective directive" ] = effectiveDirective;
+		}
+		if ( Len( documentUri ) ) {
+			arguments.packet.extra[ "CSP document URI" ] = documentUri;
+		}
+		if ( Len( originalPolicy ) ) {
+			arguments.packet.extra[ "CSP original policy" ] = originalPolicy;
+		}
+		if ( Len( sample ) ) {
+			arguments.packet.extra[ "CSP sample" ] = sample;
+		}
+		if ( Val( arguments.error.statusCode ?: 0 ) ) {
+			arguments.packet.extra[ "CSP status code" ] = Val( arguments.error.statusCode );
+		}
 	}
 
 
