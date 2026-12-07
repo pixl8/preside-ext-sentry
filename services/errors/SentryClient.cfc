@@ -44,15 +44,108 @@ component {
 		};
 
 		StructAppend( packet.tags, _autoGenerateErrorTags( packet ) );
+		_normaliseTagKeys( packet.tags );
+		_apiCall( packet );
+	}
 
-		for( var tagName in packet.tags ) {
-			if ( Len( tagName ) >= 30 ) {
-				packet.tags[ Left( tagName, 27 ) & "..." ] = packet.tags[ tagName ];
-				StructDelete( packet.tags, tagName );
-			}
+	public void function captureJsException(
+		  required struct error
+		,          string surface   = "frontend"
+		,          struct tags      = {}
+		,          struct extraInfo = {}
+	) {
+		_apiCall( buildJsExceptionPacket(
+			  error     = arguments.error
+			, surface   = arguments.surface
+			, tags      = arguments.tags
+			, extraInfo = arguments.extraInfo
+		) );
+	}
+
+	public struct function buildJsExceptionPacket(
+		  required struct error
+		,          string surface   = "frontend"
+		,          struct tags      = {}
+		,          struct extraInfo = {}
+	) {
+		var message  = Trim( arguments.error.message ?: "Unknown JavaScript error" );
+		var errorType = Trim( arguments.error.type ?: "Error" );
+		var filename = Trim( arguments.error.filename ?: "" );
+		var pageUrl  = Trim( arguments.error.url ?: "" );
+		var stack    = Trim( arguments.error.stack ?: "" );
+		var packet   = {
+			  message  = "#errorType#: #message#"
+			, level    = "error"
+			, platform = "javascript"
+			, logger   = "raven-presidecms-js"
+			, culprit  = Len( filename ) ? filename : ( Len( pageUrl ) ? pageUrl : "unknown" )
+			, extra    = StructCopy( arguments.extraInfo )
+			, tags     = StructCopy( arguments.tags )
+			, request  = {
+				  url     = pageUrl
+				, headers = { "User-Agent" = ( cgi.http_user_agent ?: "" ) }
+			  }
+		};
+
+		packet.tags.surface = arguments.surface;
+		if ( Len( stack ) ) {
+			packet.extra[ "Stack" ] = ListToArray( stack, Chr( 10 ) );
 		}
 
-		_apiCall( packet );
+		if ( errorType == "SecurityPolicyViolation" ) {
+			_appendCspContext( packet, arguments.error );
+		}
+
+		packet.exception = {
+			  type       = errorType
+			, value      = message
+			, stacktrace = { frames=_convertJsStack(
+				  stack    = stack
+				, filename = filename
+				, lineno   = Val( arguments.error.lineno ?: 0 )
+				, colno    = Val( arguments.error.colno ?: 0 )
+			) }
+		};
+
+		StructAppend( packet.tags, { "Preside Version" = _getPresideVersion() } );
+		_normaliseTagKeys( packet.tags );
+
+		return packet;
+	}
+
+	private void function _appendCspContext( required struct packet, required struct error ) {
+		var violatedDirective  = Trim( arguments.error.violatedDirective ?: "" );
+		var effectiveDirective = Trim( arguments.error.effectiveDirective ?: "" );
+		var blockedUri         = Trim( arguments.error.blockedUri ?: "" );
+		var disposition        = Trim( arguments.error.disposition ?: "" );
+		var documentUri        = Trim( arguments.error.documentUri ?: "" );
+		var originalPolicy     = Trim( arguments.error.originalPolicy ?: "" );
+		var sample             = Trim( arguments.error.sample ?: "" );
+
+		if ( Len( violatedDirective ) ) {
+			arguments.packet.tags.csp_directive = violatedDirective;
+		}
+		if ( Len( disposition ) ) {
+			arguments.packet.tags.csp_disposition = disposition;
+		}
+		if ( Len( blockedUri ) ) {
+			arguments.packet.extra[ "CSP blocked URI" ] = blockedUri;
+		}
+		if ( Len( effectiveDirective ) ) {
+			arguments.packet.extra[ "CSP effective directive" ] = effectiveDirective;
+		}
+		if ( Len( documentUri ) ) {
+			arguments.packet.extra[ "CSP document URI" ] = documentUri;
+		}
+		if ( Len( originalPolicy ) ) {
+			arguments.packet.extra[ "CSP original policy" ] = originalPolicy;
+		}
+		if ( Len( sample ) ) {
+			arguments.packet.extra[ "CSP sample" ] = sample;
+		}
+		if ( Val( arguments.error.statusCode ?: 0 ) ) {
+			arguments.packet.extra[ "CSP status code" ] = Val( arguments.error.statusCode );
+		}
 	}
 
 
@@ -101,14 +194,17 @@ component {
 	}
 
 	private void function _apiCall( required struct packet ) {
-		var timeVars        = _getTimeVars();
+		var timeVars = _getTimeVars();
 
 		packet.event_id    = LCase( Replace( CreateUUId(), "-", "", "all" ) );
 		packet.timestamp   = timeVars.timeStamp;
-		packet.logger      = "raven-presidecms";
+		packet.logger      = packet.logger ?: "raven-presidecms";
 		packet.project     = _getProjectId();
 		packet.server_name = cgi.server_name ?: "unknown";
-		packet.request     = _getHttpRequest();
+
+		if ( !StructKeyExists( packet, "request" ) ) {
+			packet.request = _getHttpRequest();
+		}
 
 		if ( _useEnvironment() ) {
 			packet.environment = _getEnvironment();
@@ -125,6 +221,80 @@ component {
 			httpparam type="header" value=authHeader name="X-Sentry-Auth";
 			httpparam type="body"   value=jsonPacket;
 		}
+	}
+
+	private void function _normaliseTagKeys( required struct tags ) {
+		for( var tagName in arguments.tags ) {
+			if ( Len( tagName ) >= 30 ) {
+				arguments.tags[ Left( tagName, 27 ) & "..." ] = arguments.tags[ tagName ];
+				StructDelete( arguments.tags, tagName );
+			}
+		}
+	}
+
+	private array function _convertJsStack(
+		  required string  stack
+		,          string  filename = ""
+		,          numeric lineno   = 0
+		,          numeric colno    = 0
+	) {
+		var frames = [];
+
+		if ( Len( Trim( arguments.stack ) ) ) {
+			for( var line in ListToArray( arguments.stack, Chr( 10 ) ) ) {
+				var frame = _parseJsStackLine( Trim( line ) );
+				if ( !StructIsEmpty( frame ) ) {
+					ArrayPrepend( frames, frame );
+				}
+			}
+		}
+
+		if ( !ArrayLen( frames ) && ( Len( arguments.filename ) || Val( arguments.lineno ) ) ) {
+			ArrayAppend( frames, {
+				  filename = arguments.filename
+				, lineno   = Val( arguments.lineno )
+				, colno    = Val( arguments.colno )
+				, function = ""
+			} );
+		}
+
+		return frames;
+	}
+
+	private struct function _parseJsStackLine( required string line ) {
+		var chromeMatch = ReFindNoCase(
+			  "^\s*at\s+(?:(.+?)\s+)?\(?(.+?):(\d+):(\d+)\)?$"
+			, arguments.line
+			, 1
+			, true
+		);
+
+		if ( ArrayLen( chromeMatch.pos ?: [] ) >= 5 && chromeMatch.pos[ 1 ] ) {
+			return {
+				  function = chromeMatch.len[ 2 ] ? Mid( arguments.line, chromeMatch.pos[ 2 ], chromeMatch.len[ 2 ] ) : ""
+				, filename = Mid( arguments.line, chromeMatch.pos[ 3 ], chromeMatch.len[ 3 ] )
+				, lineno   = Val( Mid( arguments.line, chromeMatch.pos[ 4 ], chromeMatch.len[ 4 ] ) )
+				, colno    = Val( Mid( arguments.line, chromeMatch.pos[ 5 ], chromeMatch.len[ 5 ] ) )
+			};
+		}
+
+		var geckoMatch = ReFindNoCase(
+			  "^(?:(.*?)\@)?(.+?):(\d+):(\d+)$"
+			, arguments.line
+			, 1
+			, true
+		);
+
+		if ( ArrayLen( geckoMatch.pos ?: [] ) >= 5 && geckoMatch.pos[ 1 ] ) {
+			return {
+				  function = geckoMatch.len[ 2 ] ? Mid( arguments.line, geckoMatch.pos[ 2 ], geckoMatch.len[ 2 ] ) : ""
+				, filename = Mid( arguments.line, geckoMatch.pos[ 3 ], geckoMatch.len[ 3 ] )
+				, lineno   = Val( Mid( arguments.line, geckoMatch.pos[ 4 ], geckoMatch.len[ 4 ] ) )
+				, colno    = Val( Mid( arguments.line, geckoMatch.pos[ 5 ], geckoMatch.len[ 5 ] ) )
+			};
+		}
+
+		return {};
 	}
 
 	private struct function _getHttpRequest() {
